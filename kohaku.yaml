@@ -1,0 +1,51 @@
+name: voice_input
+version: "0.3.0"
+framework: ">=2.2.6,<3.0.0"
+author: "Koishi-Star"
+repository: "https://github.com/Koishi-Star/voice_input"
+description: "多提供商语音输入：输入框麦克风、录音识别浮窗和按用户保存的 ASR 服务配置"
+
+python_dependencies:
+  - httpx>=0.27
+
+ui:
+  sdk: ">=1.2,<2"
+  entry: ui/index.js
+  styles: [ui/style.css]
+  handler: voice_input.owner:VoiceInputOwner
+  api: voice_input.api:router
+  contributes:
+    - kind: action
+      id: voice-input
+      label: 语音输入
+      description: 开始或停止语音录音
+      icon: voice-input-icon i-carbon-activity
+      targets: [composer]
+    - kind: overlay
+      id: voice-hud
+      label: 语音输入
+      description: 录音、识别与结果的浮窗
+      anchor: bottom-left
+      surface: app
+      width: 360
+      height: 168
+      draggable: true
+      resizable: false
+      defaultVisible: false
+    - kind: status-item
+      id: voice-status
+      label: 语音输入
+      side: right
+      maxWidth: 140
+    - kind: command
+      id: voice-input-toggle
+      label: 语音输入：开始/停止录音
+      description: 开始或停止语音输入并识别为文字
+      icon: i-carbon-activity
+      shortcut: Ctrl+Alt+V
+      keywords: voice speech dictation 语音 听写 录音
+    - kind: settings
+      id: settings
+      label: 语音输入
+      description: 语音输入服务配置、密钥与录音设置
+      order: 100

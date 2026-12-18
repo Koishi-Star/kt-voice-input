@@ -1,0 +1,1 @@
+"""DeepSeek voice input plugin."""

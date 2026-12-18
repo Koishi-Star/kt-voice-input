@@ -1,0 +1,20 @@
+# TerrariumMarket listing template for voice_input.
+# Copy market/entry.yaml to entries/voice_input/entry.yaml and
+# market/README.md to entries/voice_input/README.md in a TerrariumMarket PR.
+# The validator resolves versions[].commit from the tag and commits it back.
+name: voice_input
+repo: https://github.com/Koishi-Star/voice_input
+description: Configurable multi-provider speech-to-text input for KohakuTerrarium with per-user ASR profiles and API keys
+tags:
+  - plugins
+  - speech
+  - dictation
+author: Koishi-Star
+license: MIT
+homepage: https://github.com/Koishi-Star/voice_input
+framework: ">=2.2.6,<3.0.0"
+versions:
+  - tag: v0.3.0
+    released: "2026-12-19"
+    framework: ">=2.2.6,<3.0.0"
+    notes: "Initial public release: DeepSeek, OpenAI-compatible and custom ASR profiles, per-user keys, doctor CLI and in-app settings."

@@ -1,0 +1,14 @@
+__pycache__/
+*.py[cod]
+*.log
+.venv/
+.pytest_cache/
+*.egg-info/
+build/
+dist/
+node_modules/
+voice_input_settings.json
+voice_input_secrets.json
+.env
+.DS_Store
+Thumbs.db
