@@ -1,220 +1,171 @@
-# Voice Input（语音输入）
+# Voice Input
 
-KohakuTerrarium 的语音输入扩展：在聊天输入框工具栏放一个麦克风按钮，录音后交给任意已配置的
-ASR 服务转写，并把文字插入当前输入框（官方 `ctx.insertText` 会追加到草稿末尾）。
+**English** | [简体中文](README.zh-CN.md)
 
-0.3.0 起支持：
+A speech-to-text extension for KohakuTerrarium: adds a microphone button to the chat composer toolbar, records audio, sends it to any configured ASR service for transcription, and inserts the text into the current composer (the official `ctx.insertText` appends to the end of the draft).
 
-- **每个用户自己的服务配置**（profile）和 **API Key**：密钥只保存在插件后端，浏览器只看到是否已配置与末四位；
-- **非 DeepSeek 的语音识别 API**：DeepSeek、OpenAI 兼容（`/audio/transcriptions`，覆盖 OpenAI Whisper、
-  Groq、SiliconFlow、本地 faster-whisper / whisper-server 等兼容服务）以及可映射的自定义 HTTP 接口；
-- **连接测试**：保存服务后可发一段合成静音 WAV 做一次真实请求，直接看到鉴权/网络/响应错误；
-- **AI 辅助安装 + `doctor` 体检命令**：让 AI 安装完插件、运行体检，再提醒用户到设置里填写 Key。
+Since 0.3.0 it supports:
 
-## 安装
+- **Per-user service profiles and API keys**: keys stay in the plugin backend; the browser only sees whether a key is configured and its last four characters.
+- **Non-DeepSeek speech recognition APIs**: DeepSeek, OpenAI-compatible (`/audio/transcriptions`, covering OpenAI Whisper, Groq, SiliconFlow, local faster-whisper / whisper-server and other compatible services), and customizable HTTP endpoints.
+- **Connection test**: after saving a service profile, send a synthetic silent WAV as a real request and see auth, network, or response errors directly.
+- **AI-assisted installation + `doctor` check command**: let an AI install the plugin, run the check, and remind you to enter your key in Settings.
 
-需要 KohakuTerrarium 2.2.6 或更高兼容版本（`framework: ">=2.2.6,<3.0.0"`，UI SDK ≥ 1.2）。
+## Installation
+
+Requires KohakuTerrarium 2.2.6 or a compatible higher version (`framework: ">=2.2.6,<3.0.0"`, UI SDK ≥ 1.2).
 
 ```bash
 kt install https://github.com/Koishi-Star/voice_input.git
-# 或者在本机开发/试用：
-kt install <本机插件目录> -e
+# Or for local development/trying it out:
+kt install <local-plugin-directory> -e
 ```
 
-安装位置是 `~/.kohakuterrarium/packages/voice_input/`（Windows 为
-`C:\Users\<你>\.kohakuterrarium\packages\voice_input\`）。`kt update voice_input` 可更新 git 安装的版本。
-`python_dependencies` 只声明了 `httpx`（应用自带；`kt install` 会按约束检查/安装）。
+The install location is `~/.kohakuterrarium/packages/voice_input/` (on Windows:
+`C:\Users\<you>\.kohakuterrarium\packages\voice_input\`). `kt update voice_input` updates a git-installed copy.
+`python_dependencies` only declares `httpx` (shipped with the app; `kt install` checks/installs it against the constraint).
 
-> 多用户模式下 UI 扩展默认关闭，需要管理员在 **设置 → 扩展** 中为这个包启用；每个用户的配置与密钥按
-> `context.user_id` 隔离。
+> In multi-user mode UI extensions are disabled by default. An administrator must enable this package in **Settings → Extensions**; each user's profiles and keys are isolated by `context.user_id`.
 
-### 让 AI 帮你安装（推荐流程）
+### Let AI install it for you (recommended flow)
 
-把下面这段交给 AI 助手（它能执行终端命令即可）：
+Give the following to an AI assistant (it only needs terminal access):
 
 ```text
-请帮我安装 KohakuTerrarium 的语音输入插件：
-1. 执行 `kt install https://github.com/Koishi-Star/voice_input.git`（如果已经安装，执行 `kt update voice_input`）。
-2. 进入安装目录 `~/.kohakuterrarium/packages/voice_input`，用运行 KohakuTerrarium 的 Python 执行：
+Please install the KohakuTerrarium Voice Input plugin:
+1. Run `kt install https://github.com/Koishi-Star/voice_input.git` (if it is already installed, run `kt update voice_input`).
+2. Enter the install directory `~/.kohakuterrarium/packages/voice_input` and run the following with the Python that runs KohakuTerrarium:
    `python -m voice_input.doctor --json`
-   （任何 Python 3 都能运行基础检查；不要让我把 API Key 贴进聊天，也不要写入聊天记录。）
-3. 如果退出码是 2（needs_config），提醒我打开：设置 → 语音输入，选择/添加识别服务，自己填写 API Key，
-   点“测试连接”，然后重启/刷新输入框后点击麦克风或按 Ctrl+Alt+V。
-4. 如果退出码是 0，直接提醒我可以开始使用；如果是 1，把 doctor 报出的问题解释给我并帮我修复。
+   (Any Python 3 can run the basic check; do not ask me to paste an API key into the chat, and do not write it to chat history.)
+3. If the exit code is 2 (needs_config), remind me to open Settings → Voice input, select/add an ASR service, enter my API key, click "Test connection", then reload/refresh the composer and click the microphone or press Ctrl+Alt+V.
+4. If the exit code is 0, tell me I can start using it; if it is 1, explain the issue reported by doctor and help me fix it.
 ```
 
-AI 不应该向你索要 API Key 明文，也不要把 Key 写进命令行历史或聊天；Key 由你在应用设置页面输入，
-只保存到本机插件存储。
+The AI should not ask you for a plaintext API key, and should not put the key into shell history or chat. Enter the key in the app's Settings page; it is stored only in the local plugin store.
 
-## 入口
+## Entry points
 
-- **输入框工具栏图标**：会话输入框底部（模型选择器那一行右侧）。悬停显示“语音输入”；
-  扩展样式加载前是宿主的脉冲图标，加载后换成麦克风图标。点击开始录音，再点停止并识别。
-- **状态栏“语音输入”**：只在「经典」界面底部出现；默认「简洁」界面（包括 Windows 桌面端）没有状态栏，
-  不影响输入框图标、快捷键和设置。
-- **快捷键 `Ctrl+Alt+V`**：开始/停止录音（`command` 贡献项，可在快捷键列表中修改）。
-- **浮窗（overlay `voice-hud`）**：录音、识别、结果、错误和首次配置向导；`surface: app`，应用内浮层，
-  无需额外桌面权限。首次点击时若后端/输入框正常，宿主的扩展模块会随点击按需加载。
+- **Composer toolbar icon**: at the bottom of the session composer (to the right of the model selector). Hover shows "Voice input"; before the extension styles load it falls back to the host's pulse icon, then switches to a microphone icon. Click to start recording, then click again to stop and transcribe.
+- **Status bar "Voice input"**: only appears at the bottom of the "Classic" layout. The default "Compact" layout (including the Windows desktop app) has no status bar; this does not affect the composer icon, shortcut, or settings.
+- **Shortcut `Ctrl+Alt+V`**: start/stop recording (a `command` contribution, editable in the shortcuts list).
+- **Overlay (`voice-hud`)**: recording, transcribing, result, errors, and the first-run setup prompt; `surface: app`, an in-app floating layer requiring no extra desktop permission. On first click, if the backend and composer are healthy, the host loads the extension module on demand.
 
-## 服务类型与适配
+## Service types and adapters
 
-每个识别服务（profile）是一组独立配置；在 **设置 → 语音输入** 中可添加多个并切换“当前/设为当前”。
+Each ASR service (profile) is an independent configuration. In **Settings → Voice input** you can add multiple profiles and switch the active one with "Set active".
 
-| 类型 | 默认 Endpoint | 请求 | 适用服务 |
+| Type | Default endpoint | Request | Compatible services |
 | --- | --- | --- | --- |
 | `deepseek` | `https://api.deepseek.com/v1` → `/v1/tools/asr` | Bearer + multipart `file` | DeepSeek ASR |
-| `openai` | `https://api.openai.com/v1` → `/v1/audio/transcriptions` | Bearer + multipart `file`、`model`、可选 `language` | OpenAI Whisper / `gpt-4o-transcribe`、Groq、SiliconFlow、本地 OpenAI 兼容 whisper-server |
-| `custom` | 你填写的完整 endpoint | 可选鉴权方式 + multipart 或 JSON(base64) + 响应点路径 | 其他 HTTP ASR 接口 |
+| `openai` | `https://api.openai.com/v1` → `/v1/audio/transcriptions` | Bearer + multipart `file`, `model`, optional `language` | OpenAI Whisper / `gpt-4o-transcribe`, Groq, SiliconFlow, local OpenAI-compatible whisper-server |
+| `custom` | Complete endpoint entered by you | Optional auth mode + multipart or JSON (base64) + response dot-path | Other HTTP ASR endpoints |
 
-### OpenAI 兼容示例
+### OpenAI-compatible examples
 
-- **OpenAI**：Base URL `https://api.openai.com/v1`，模型 `whisper-1`（或你账号可用的 `gpt-4o-transcribe`），
-  Key 填 OpenAI key。
-- **Groq**：Base URL `https://api.groq.com/openai/v1`，模型如 `whisper-large-v3` / `whisper-large-v3-turbo`。
-- **SiliconFlow**：Base URL `https://api.siliconflow.cn/v1`，模型填控制台中的语音模型名（如
-  `FunAudioLLM/SenseVoiceSmall`，以服务商当前文档为准）。
-- **本地服务**：例如 `http://127.0.0.1:8000/v1` + `model: whisper-1`，如果服务不校验鉴权，取消勾选“需要 API Key”即可。
-  取消勾选表示完全不发送任何鉴权信息（即使之前存过 Key 也不会发送）。
+- **OpenAI**: Base URL `https://api.openai.com/v1`, model `whisper-1` (or `gpt-4o-transcribe` if available to your account), key is your OpenAI key.
+- **Groq**: Base URL `https://api.groq.com/openai/v1`, models such as `whisper-large-v3` / `whisper-large-v3-turbo`.
+- **SiliconFlow**: Base URL `https://api.siliconflow.cn/v1`; enter the speech model name from the console (e.g. `FunAudioLLM/SenseVoiceSmall`, subject to the provider's current documentation).
+- **Local service**: e.g. `http://127.0.0.1:8000/v1` + `model: whisper-1`; if the service does not check auth, uncheck "API key required". Unchecking means no auth information is sent at all (even if a key was previously saved).
 
-`language` 填 `auto` 表示不发送语言字段；填 `zh`、`en` 等时，OpenAI 兼容和自定义适配器会在配置了语言字段时发送它
-（DeepSeek 适配器忽略语言/模型字段）。Base URL 都可以直接填完整 endpoint（已包含 `/audio/transcriptions`
-或 `/v1/tools/asr` 时不会重复拼接）。
+Setting `language` to `auto` omits the language field; setting `zh`, `en`, etc. sends it in the OpenAI-compatible and custom adapters when a language field name is configured (the DeepSeek adapter ignores language/model fields). Base URL may also be the complete endpoint (no duplicate `/audio/transcriptions` or `/v1/tools/asr` is appended).
 
-### 自定义 HTTP（custom）
+### Custom HTTP (`custom`)
 
-当服务既不是 DeepSeek 格式也不是 OpenAI 兼容时使用，字段含义：
+Use this when a service is neither DeepSeek-format nor OpenAI-compatible. Field meanings:
 
-- **鉴权方式**：`bearer`（`Authorization: Bearer <key>`）、`header`（字段名 + 前缀 + Key）、
-  `query`（URL 参数名 + 前缀 + Key）、`none`（不发送 Key）。前缀在 Bearer 时默认 `Bearer `，切换为
-  header/query 时界面会自动清空该默认前缀（通常留空，直接把 Key 放进字段；需要其它前缀再手填）。
-- **请求体类型**：`multipart`（文件字段 multipart 上传）或 `json`（文件字段放入 base64 字符串）。
-- **文件字段名 / 模型字段名 / 语言字段名**：模型或语言字段留空则不发送。
-- **额外表单字段（JSON）**：合并进表单/JSON 请求体的固定键值对，例如 `{"response_format":"json"}`。
-- **响应文本路径**：JSON 响应的点路径，如 `text`、`result.transcript`、`data.0.words.0`。
+- **Auth type**: `bearer` (`Authorization: Bearer <key>`), `header` (field name + prefix + key), `query` (URL parameter name + prefix + key), or `none` (send no key). The prefix defaults to `Bearer ` for bearer; switching to header/query clears that default prefix in the UI (usually leave it empty and put the key in the field directly; enter another prefix if needed).
+- **Request body type**: `multipart` (upload the file under the file field) or `json` (put the file as a base64 string under the file field).
+- **File field / model field / language field**: leave model or language empty to omit them.
+- **Extra form fields (JSON)**: fixed key/value pairs merged into the form/JSON body, e.g. `{"response_format":"json"}`.
+- **Response text path**: dot-path in the JSON response, e.g. `text`, `result.transcript`, `data.0.words.0`.
 
-## 录音与插入行为
+## Recording and insertion behavior
 
-- AudioWorklet（不可用时回退 ScriptProcessor）采集，停止后重采样为 16 kHz 单声道，编码为 16-bit PCM WAV 上传；
-  单次上限 8 MiB。
-- 默认“停顿自动停止”：静音约 1.2 秒自动识别；最长 120 秒，到点停止并识别已录内容。全程无语音超过 15 秒
-  自动停止且不调用识别。
-- 插入优先调用宿主 composer 提供的官方 `ctx.insertText(text)`（宿主 2.2.6/2.2.7 的实现是追加到草稿末尾，
-  不读取选区）；找不到官方上下文时回退到可见输入框 DOM 操作，DOM 路径按开始时/识别时的光标与选区插入。
-  找不到输入框时结果显示在浮窗，可复制并可稍后点“插入到输入框”。
-- “撤销插入”：官方路径下用 `ctx.setDraft(原文本)` 还原（仅当草稿未被继续修改），并尽力恢复原选区；
-  DOM 回退还原文本并恢复光标。
-- 识别完成后不会自动发送消息。`Esc` 在录音/等待权限时取消录音，在识别中取消识别。
-- 错误按统一错误码本地化（中/英文）：`no_key` / `invalid_key` / `rate_limit` / `too_large` / `too_long` /
-  `bad_request` / `timeout` / `unreachable` / `bad_response` / `upstream` 等；响应头 `X-Voice-Retry: 1|0`
-  表示是否可重试（前端据此显示“重试”并保留本次录音）。
+- Capture uses AudioWorklet (falling back to ScriptProcessor), resamples to 16 kHz mono on stop, and uploads 16-bit PCM WAV; the upload limit is 8 MiB per recording.
+- "Auto-stop on pause" is on by default: ~1.2 s of silence triggers transcription; maximum length is 120 s, at which point recording stops and the recorded part is transcribed. If no speech occurs for more than 15 s, recording stops and no ASR call is made.
+- Insertion prefers the official `ctx.insertText(text)` exposed by the host composer context (in host 2.2.6/2.2.7 it appends to the end of the draft and does not read the selection). If no official context is available it falls back to DOM operations on the visible composer, inserting at the saved caret/selection. If no composer is found, the result stays in the overlay where it can be copied or inserted later with "Insert into composer".
+- "Undo insert": on the official path it restores the original draft with `ctx.setDraft(original)` (only if the draft was not edited afterward) and restores the original selection when possible; the DOM fallback restores the text and caret.
+- A recognized transcript is never sent automatically. `Esc` cancels recording while recording/waiting for permission, and cancels transcription while transcribing.
+- Errors are localized (zh/en) with unified codes: `no_key` / `invalid_key` / `rate_limit` / `too_large` / `too_long` / `bad_request` / `timeout` / `unreachable` / `bad_response` / `upstream`, etc. The response header `X-Voice-Retry: 1|0` indicates whether retrying makes sense (the frontend shows "Retry" and keeps the recording accordingly).
 
-## 设置、存储与密钥
+## Settings, storage and keys
 
-**设置 → 语音输入**：
+**Settings → Voice input**:
 
-- 识别服务列表：添加 DeepSeek / OpenAI 兼容 / 自定义，编辑、设为当前、删除（删除会同时清除该服务的密钥；
-  至少保留一个服务）；
-- 服务编辑：名称、类型、Base URL、模型、语言、超时、是否需要 API Key、可选环境变量名、API Key
-  （已保存时留空保持不变，可“清除密钥”），以及自定义映射（鉴权/请求体/字段名/额外字段/响应路径）；
-- 保存并测试：先保存服务/密钥，再用一段 0.4 秒合成静音 WAV 发一次真实请求，显示“测试通过（延迟）”或失败原因；
-- 录音行为：最长时长（5–120 秒）、停顿自动停止、停顿阈值（400–5000 ms）、插入后补空格。
+- Service list: add DeepSeek / OpenAI-compatible / Custom, edit, set active, delete (deleting also clears that service's key; at least one service is kept);
+- Service editor: name, type, Base URL, model, language, timeout, whether an API key is required, optional environment variable names, API key (leave empty while saved to keep it unchanged; use "Clear key" to remove it), and custom mapping (auth / body type / field names / extra fields / response path);
+- Save and test: saves the service/key first, then sends a real request with a 0.4 s synthetic silent WAV and shows "Test passed (latency)" or the failure reason;
+- Recording behavior: maximum duration (5–120 s), auto-stop on pause, pause threshold (400–5000 ms), trailing space after insertion.
 
-**保存位置**（`KT_CONFIG_DIR` 可覆盖根目录）：
+**Storage locations** (`KT_CONFIG_DIR` overrides the root directory):
 
-- 单用户：`~/.kohakuterrarium/voice_input_settings.json`（设置与服务，schema v2）和
-  `voice_input_secrets.json`（服务 ID → API Key，尽可能设为 0600）；
-- 多用户：`~/.kohakuterrarium/voice_input/users/u<user_id>/settings.json` 与 `secrets.json`，按用户隔离；
-- 0.2.x 的旧设置文件会在首次读取时自动迁移为 schema v2（DeepSeek 成为默认服务），旧录音行为保留。
+- Single-user: `~/.kohakuterrarium/voice_input_settings.json` (settings and services, schema v2) and `voice_input_secrets.json` (service ID → API key, chmod 0600 where possible);
+- Multi-user: `~/.kohakuterrarium/voice_input/users/u<user_id>/settings.json` and `secrets.json`, isolated per user;
+- Legacy 0.2.x settings are migrated to schema v2 on first read (DeepSeek becomes the default service) while keeping the old recording behavior.
 
-**Key 解析顺序**（仅当服务勾选“需要 API Key”时）：
+**Key resolution order** (only when the service has "API key required" checked):
 
-1. 该用户为该服务保存的密钥（后端文件，明文不返回前端；owner RPC 只返回 `key_present`、`key_hint` 末四位、`key_source`）；
-2. 服务配置的环境变量名（默认 DeepSeek 为 `DEEPSEEK_API_KEY`，OpenAI 为 `OPENAI_API_KEY`；可填多个逗号分隔）；
-3. 单用户模式下回退到宿主密钥库（设置 → API Keys 的 `deepseek` / `openai`）。
+1. The key that this user saved for this service (backend file; plaintext never returns to the frontend; owner RPC only returns `key_present`, last-four `key_hint`, and `key_source`);
+2. Environment variable names configured on the service (default: `DEEPSEEK_API_KEY` for DeepSeek, `OPENAI_API_KEY` for OpenAI; multiple names can be comma-separated);
+3. Single-user mode falls back to the host key store (`deepseek` / `openai` in Settings → API Keys).
 
-共享回退规则：多用户模式**不会**使用环境变量或宿主密钥库，避免把宿主的 Key 给其他用户；单用户模式下，
-内置 DeepSeek/OpenAI 类型的第 2/3 步只在其 Base URL 仍指向官方 HTTPS 主机（`https://api.deepseek.com` / `https://api.openai.com`）时生效，
-改为第三方、http 或自建地址后只用该服务自己保存的 Key（自定义 `custom` 类型可显式填写环境变量名作为单用户回退）。
-取消勾选“需要 API Key”时上述所有步骤都不执行，请求不带鉴权头。
+Shared fallback rules: in multi-user mode environment variables and the host key store are **never** used, so the host's key cannot leak to other users. In single-user mode, steps 2/3 for built-in DeepSeek/OpenAI types only apply while the Base URL still points at the official HTTPS host (`https://api.deepseek.com` / `https://api.openai.com`). After changing it to a third-party, http, or self-hosted address, only the key saved for that service is used (the `custom` type allows an explicitly configured environment variable name as a single-user fallback). When "API key required" is unchecked, none of the steps above runs and the request carries no auth header.
 
-实际请求由插件后端发起，上游错误信息会隐藏/脱敏 Key；401/403 只返回状态码，不把上游错误体（可能回显 Key）
-传给前端。Base URL 不能包含用户名/密码，含空白或非法端口的地址会被拒绝。多用户模式下服务地址必须为
-`https` 且解析到公网地址（禁止 localhost、内网 IP、内网主机名），单用户模式允许本机/局域网地址以便连接本地
-whisper 服务。旧版本读取的桌面兼容文件路径已经移除。
+Requests are made by the plugin backend; upstream error text has keys hidden/redacted; 401/403 only returns the status code and does not forward the upstream error body (which might echo the key) to the frontend. Base URL must not contain a username/password, and addresses with whitespace or an invalid port are rejected. In multi-user mode the service address must be `https` and resolve to a public address (localhost, private IPs, and private hostnames are rejected); single-user mode allows loopback/LAN addresses so local whisper services work. The old desktop compatibility file path read by earlier versions has been removed.
 
-**敏感数据**：服务配置与密钥不进入 `kt.storage` / `kt.preferences` / 前端存储。
+**Sensitive data**: service profiles and keys never enter `kt.storage` / `kt.preferences` / frontend storage.
 
-## Doctor 体检命令
+## Doctor health check
 
-在安装目录 `~/.kohakuterrarium/packages/voice_input` 下：
+From the install directory `~/.kohakuterrarium/packages/voice_input`:
 
 ```bash
-# 基础检查（任何 Python 3 均可；单用户检查不访问网络、不写入/创建配置）
+# Basic check (any Python 3; single-user checks do not access the network or write/create config)
 python -m voice_input.doctor --json
 
-# 用合成静音做一次真实转写测试（需要安装了 httpx 的应用 Python）
+# Real transcription test with synthetic silence (requires the app Python with httpx)
 python -m voice_input.doctor --test --json
 
-# 指定服务 / 多用户作用域
+# Specific service / multi-user scope
 python -m voice_input.doctor --profile-id local-whisper --json
 python -m voice_input.doctor --user-id 5 --json
 
-# 也可以直接跑脚本
+# Or run the script directly
 python voice_input/doctor.py --json
 ```
 
-退出码：`0` 可用（当前服务已配置好）；`2` 需要配置（通常是缺 API Key、服务 URL 无效，或多用户下地址不合规）；
-`1` 错误（配置文件损坏、连接测试失败等）。JSON 中只包含公开状态与掩码提示，不含 API Key 明文。
-`--user-id` 会按多用户地址规则检查（可能做一次 DNS 解析）。
-Windows 桌面端若 PATH 没有 `python`，可使用应用自带的 Python：
-`"%LOCALAPPDATA%\KohakuTerrarium\python\python.exe" -m voice_input.doctor --json`。
+Exit codes: `0` ready (the active service is configured); `2` needs configuration (usually a missing API key, invalid service URL, or a disallowed address in multi-user mode); `1` error (corrupt config file, failed connection test, etc.). The JSON only contains public status and masked hints, never plaintext API keys. `--user-id` checks against multi-user address rules (may perform one DNS lookup).
 
-## 多用户说明
+If `python` is not on PATH in the Windows desktop app, use the app's bundled Python:
+`"%LOCALAPPDATA%\KohakuTerrarium\python\python.exe" -m voice_input.doctor --json`.
 
-- 扩展是 `isolation: inline` 的包 UI 扩展，录音用页面麦克风，ASR 调用走后端；
-- 包 owner（`voice_input.owner:VoiceInputOwner`）的每个方法都接收宿主的 `UICallContext`，按 `user_id`
-  确定存储作用域；前端只调用 owner RPC（`ui_state` / `ui_call`），唯一原始 HTTP 路由是 multipart 上传
-  `POST /api/ext/voice_input/transcribe`；
-- 多用户下该上传路由通过宿主 `require_user` 认证，并把调用者映射到自己的存储作用域；匿名或未授权调用
-  会被拒绝（上传 401 `auth_required`，owner RPC 403），避免共享匿名作用域，不会读取别人的配置；
-  服务地址需为公网 HTTPS，保存/测试/上传时都会校验，降低后端被当作内网代理的风险；
-- 管理员需在 设置 → 扩展 中启用 UI 扩展后，用户才能在 设置 → 语音输入 中看到配置页。
+## Multi-user notes
 
-## 故障排查
+- The extension is an `isolation: inline` package UI extension: recording uses the page microphone and ASR calls go through the backend.
+- Every package owner method (`voice_input.owner:VoiceInputOwner`) receives the host `UICallContext` and resolves its storage scope by `user_id`. The frontend only calls owner RPC (`ui_state` / `ui_call`); the only raw HTTP route is the multipart upload `POST /api/ext/voice_input/transcribe`.
+- In multi-user mode the upload route is authenticated by the host `require_user` and maps the caller to their own storage scope; anonymous or unauthorized calls are rejected (upload 401 `auth_required`, owner RPC 403), avoiding a shared anonymous scope and never reading another user's config. Service addresses must be public HTTPS; this is validated on save/test/upload, reducing the risk of the backend being abused as an internal proxy.
+- An administrator must enable the UI extension in Settings → Extensions before users can see the Settings → Voice input page.
 
-- **输入框没有麦克风图标**：确认扩展已启用/安装；点击后若扩展模块尚未加载，宿主会先加载再执行，样式随后生效。
-  图标在样式加载前使用宿主自带的 `i-carbon-activity` 兜底。
-- **点击后看不到录音/结果浮窗**：在 设置 → Overlays 中确认“语音输入”浮窗没有被关闭（本扩展的状态提示依赖
-  `voice-hud` overlay）；重新启用后再点麦克风/按快捷键。
-- **点击后显示“语音输入尚未配置”**：打开 设置 → 语音输入，选择服务并填 Key，点“保存并测试”。
-- **“API Key 被服务拒绝”**：检查服务类型是否选对（DeepSeek 与 OpenAI 兼容的 endpoint/格式不同）、Key 是否属于该服务、
-  Base URL 是否正确；用“保存并测试”能立即看到失败阶段。
-- **“识别服务配置无效或地址不被允许”**：检查 Base URL（多用户需公网 HTTPS，不能带用户名密码/空格/非法端口）；
-  自定义类型还需填文件字段名和响应文本路径。
-- **“无法连接识别服务”**：检查 Base URL、代理/网络，以及本地服务是否允许本机访问；本地免鉴权服务请取消
-  “需要 API Key”（取消后完全不发送鉴权）。
-- **“没有识别到语音内容”**：麦克风输入音量太小/未授权/被占用；`Esc` 可随时取消。
-- **首次录音没声音**：浏览器/系统麦克风权限需要允许；`[录音权限被拒绝]` 对应系统权限设置。
-- **配置损坏**：`doctor` 会返回退出码 1 并指出文件；损坏的设置文件不会被静默覆盖。
+## Troubleshooting
 
-## 开发备注
+- **No microphone icon in the composer**: make sure the extension is enabled/installed. If the extension module is not loaded yet when you click, the host loads it first and then runs the action; styles apply right after. Before styles load, the icon falls back to the host's `i-carbon-activity`.
+- **No recording/result overlay after clicking**: check Settings → Overlays and make sure the "Voice input" overlay is not turned off (this extension's status HUD depends on the `voice-hud` overlay); re-enable it and click the microphone or use the shortcut again.
+- **"Voice input is not configured" after clicking**: open Settings → Voice input, choose a service, enter a key, and click "Save and test".
+- **"The service rejected the API key"**: check that the service type is correct (DeepSeek and OpenAI-compatible have different endpoints/formats), that the key belongs to that service, and that the Base URL is right; "Save and test" shows the failing stage immediately.
+- **"This service profile or its address is not allowed"**: check the Base URL (multi-user requires public HTTPS with no username/password, whitespace, or invalid port); the custom type also needs a file field name and response text path.
+- **"Could not reach the speech service"**: check the Base URL, proxy/network, and whether the local service allows loopback access. For a local service without auth, uncheck "API key required" (unchecked sends no auth at all).
+- **"No speech was recognized"**: microphone input is too quiet, permission was denied, or the device is busy; `Esc` cancels at any time.
+- **No sound on the first recording**: allow microphone permission in the browser/system; `[Microphone permission denied]` corresponds to system permission settings.
+- **Corrupt config**: `doctor` exits with code 1 and points at the file; a corrupt settings file is never silently overwritten.
 
-- 不依赖构建工具：`ui/index.js` 直接使用宿主 import map 的 `vue`、`@kohakuterrarium/ui-sdk` 和模板编译器；
-  词典在 `ui/strings.js`（`zh-CN` / `en`），样式在 `ui/style.css`（manifest `styles` 注入）。
-- `kohaku.yaml`：`ui.sdk: ">=1.2,<2"`、`entry: ui/index.js`、`handler: voice_input.owner:VoiceInputOwner`、
-  `api: voice_input.api:router`；贡献项为 `action voice-input`（图标 `voice-input-icon i-carbon-activity` 兜底）、
-  `overlay voice-hud`、`status-item voice-status`、`command voice-input-toggle`（`Ctrl+Alt+V`）和
-  `settings settings`。
-- `useOwner()` 只能在被宿主 `ExtensionContribution` 包裹的贡献组件中调用（`VoiceHud`、`VoiceSettingsSection`）；
-  overlay controller 没有 owner 上下文（只有 `useExtension()`），所以本包不注册 controller，而是在操作/快捷键时先
-  `showOverlay(voice-hud)` 挂载 `VoiceHud`，再等待其 owner 状态就绪；插入/撤销直接调用 action context 的
-  `insertText` / `setDraft`（保留原 context 对象以维持方法绑定）。
-- owners 方法：`save_settings`、`save_profile`、`delete_profile`、`set_active_profile`、`set_key`、`clear_key`、
-  `test_profile`；后端模块：`voice_input/config.py`（配置/密钥/迁移）、`providers.py`（适配器）、`owner.py`
-  （包 owner RPC）、`api.py`（上传路由）、`doctor.py`（体检 CLI）。
-- 修改后自测：`node --input-type=module --check < ui/index.js`（语法）、后端 `pytest`/内置脚本（适配器 mock）
-  以及 Playwright 回归（官方 `ctx.insertText`/`useOwner` mock），再重启宿主后手工测试。
+## Development notes
+
+- No build tools required: `ui/index.js` directly uses the host import map's `vue`, `@kohakuterrarium/ui-sdk`, and template compiler; dictionaries live in `ui/strings.js` (`zh-CN` / `en`), styles in `ui/style.css` (injected via manifest `styles`).
+- `kohaku.yaml`: `ui.sdk: ">=1.2,<2"`, `entry: ui/index.js`, `handler: voice_input.owner:VoiceInputOwner`, `api: voice_input.api:router`; contributions are `action voice-input` (fallback icon `voice-input-icon i-carbon-activity`), `overlay voice-hud`, `status-item voice-status`, `command voice-input-toggle` (`Ctrl+Alt+V`), and `settings settings`.
+- `useOwner()` may only be called inside a contribution component wrapped by the host's `ExtensionContribution` (`VoiceHud`, `VoiceSettingsSection`). The overlay controller has no owner context (only `useExtension()`), so this package registers no controller; instead, on action/shortcut it first calls `showOverlay(voice-hud)` to mount `VoiceHud`, then waits for its owner state to be ready. Insert/undo calls the action context's `insertText` / `setDraft` directly (keeping the original context object to preserve method binding).
+- Owner methods: `save_settings`, `save_profile`, `delete_profile`, `set_active_profile`, `set_key`, `clear_key`, `test_profile`. Backend modules: `voice_input/config.py` (config/keys/migration), `providers.py` (adapters), `owner.py` (package owner RPC), `api.py` (upload route), `doctor.py` (health-check CLI).
+- Self-checks after edits: `node --input-type=module --check < ui/index.js` (syntax), backend `pytest`/built-in scripts (adapter mocks), and a Playwright regression (mocking the official `ctx.insertText`/`useOwner`), then restart the host for a manual check.
 
 ## License
 
-MIT（见 `LICENSE`）。
+MIT (see `LICENSE`).
