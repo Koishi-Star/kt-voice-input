@@ -1,8 +1,8 @@
-name: voice_input
+name: kt-voice-input
 version: "0.3.0"
 framework: ">=2.2.6,<3.0.0"
 author: "Koishi-Star"
-repository: "https://github.com/Koishi-Star/voice_input"
+repository: "https://github.com/Koishi-Star/kt-voice-input"
 description: "多提供商语音输入：输入框麦克风、录音识别浮窗和按用户保存的 ASR 服务配置"
 
 python_dependencies:

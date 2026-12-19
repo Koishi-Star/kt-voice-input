@@ -16,13 +16,13 @@ Since 0.3.0 it supports:
 Requires KohakuTerrarium 2.2.6 or a compatible higher version (`framework: ">=2.2.6,<3.0.0"`, UI SDK ≥ 1.2).
 
 ```bash
-kt install https://github.com/Koishi-Star/voice_input.git
+kt install https://github.com/Koishi-Star/kt-voice-input.git
 # Or for local development/trying it out:
 kt install <local-plugin-directory> -e
 ```
 
-The install location is `~/.kohakuterrarium/packages/voice_input/` (on Windows:
-`C:\Users\<you>\.kohakuterrarium\packages\voice_input\`). `kt update voice_input` updates a git-installed copy.
+The install location is `~/.kohakuterrarium/packages/kt-voice-input/` (on Windows:
+`C:\Users\<you>\.kohakuterrarium\packages\kt-voice-input\`). `kt update kt-voice-input` updates a git-installed copy.
 `python_dependencies` only declares `httpx` (shipped with the app; `kt install` checks/installs it against the constraint).
 
 > In multi-user mode UI extensions are disabled by default. An administrator must enable this package in **Settings → Extensions**; each user's profiles and keys are isolated by `context.user_id`.
@@ -33,8 +33,8 @@ Give the following to an AI assistant (it only needs terminal access):
 
 ```text
 Please install the KohakuTerrarium Voice Input plugin:
-1. Run `kt install https://github.com/Koishi-Star/voice_input.git` (if it is already installed, run `kt update voice_input`).
-2. Enter the install directory `~/.kohakuterrarium/packages/voice_input` and run the following with the Python that runs KohakuTerrarium:
+1. Run `kt install https://github.com/Koishi-Star/kt-voice-input.git` (if it is already installed, run `kt update kt-voice-input`).
+2. Enter the install directory `~/.kohakuterrarium/packages/kt-voice-input` and run the following with the Python that runs KohakuTerrarium:
    `python -m voice_input.doctor --json`
    (Any Python 3 can run the basic check; do not ask me to paste an API key into the chat, and do not write it to chat history.)
 3. If the exit code is 2 (needs_config), remind me to open Settings → Voice input, select/add an ASR service, enter my API key, click "Test connection", then reload/refresh the composer and click the microphone or press Ctrl+Alt+V.
@@ -117,7 +117,7 @@ Requests are made by the plugin backend; upstream error text has keys hidden/red
 
 ## Doctor health check
 
-From the install directory `~/.kohakuterrarium/packages/voice_input`:
+From the install directory `~/.kohakuterrarium/packages/kt-voice-input`:
 
 ```bash
 # Basic check (any Python 3; single-user checks do not access the network or write/create config)
@@ -142,7 +142,7 @@ If `python` is not on PATH in the Windows desktop app, use the app's bundled Pyt
 ## Multi-user notes
 
 - The extension is an `isolation: inline` package UI extension: recording uses the page microphone and ASR calls go through the backend.
-- Every package owner method (`voice_input.owner:VoiceInputOwner`) receives the host `UICallContext` and resolves its storage scope by `user_id`. The frontend only calls owner RPC (`ui_state` / `ui_call`); the only raw HTTP route is the multipart upload `POST /api/ext/voice_input/transcribe`.
+- Every package owner method (`voice_input.owner:VoiceInputOwner`) receives the host `UICallContext` and resolves its storage scope by `user_id`. The frontend only calls owner RPC (`ui_state` / `ui_call`); the only raw HTTP route is the multipart upload `POST /api/ext/kt-voice-input/transcribe`.
 - In multi-user mode the upload route is authenticated by the host `require_user` and maps the caller to their own storage scope; anonymous or unauthorized calls are rejected (upload 401 `auth_required`, owner RPC 403), avoiding a shared anonymous scope and never reading another user's config. Service addresses must be public HTTPS; this is validated on save/test/upload, reducing the risk of the backend being abused as an internal proxy.
 - An administrator must enable the UI extension in Settings → Extensions before users can see the Settings → Voice input page.
 

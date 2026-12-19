@@ -18,13 +18,13 @@ ASR 服务转写，并把文字插入当前输入框（官方 `ctx.insertText` �
 需要 KohakuTerrarium 2.2.6 或更高兼容版本（`framework: ">=2.2.6,<3.0.0"`，UI SDK ≥ 1.2）。
 
 ```bash
-kt install https://github.com/Koishi-Star/voice_input.git
+kt install https://github.com/Koishi-Star/kt-voice-input.git
 # 或者在本机开发/试用：
 kt install <本机插件目录> -e
 ```
 
-安装位置是 `~/.kohakuterrarium/packages/voice_input/`（Windows 为
-`C:\Users\<你>\.kohakuterrarium\packages\voice_input\`）。`kt update voice_input` 可更新 git 安装的版本。
+安装位置是 `~/.kohakuterrarium/packages/kt-voice-input/`（Windows 为
+`C:\Users\<你>\.kohakuterrarium\packages\kt-voice-input\`）。`kt update kt-voice-input` 可更新 git 安装的版本。
 `python_dependencies` 只声明了 `httpx`（应用自带；`kt install` 会按约束检查/安装）。
 
 > 多用户模式下 UI 扩展默认关闭，需要管理员在 **设置 → 扩展** 中为这个包启用；每个用户的配置与密钥按
@@ -36,8 +36,8 @@ kt install <本机插件目录> -e
 
 ```text
 请帮我安装 KohakuTerrarium 的语音输入插件：
-1. 执行 `kt install https://github.com/Koishi-Star/voice_input.git`（如果已经安装，执行 `kt update voice_input`）。
-2. 进入安装目录 `~/.kohakuterrarium/packages/voice_input`，用运行 KohakuTerrarium 的 Python 执行：
+1. 执行 `kt install https://github.com/Koishi-Star/kt-voice-input.git`（如果已经安装，执行 `kt update kt-voice-input`）。
+2. 进入安装目录 `~/.kohakuterrarium/packages/kt-voice-input`，用运行 KohakuTerrarium 的 Python 执行：
    `python -m voice_input.doctor --json`
    （任何 Python 3 都能运行基础检查；不要让我把 API Key 贴进聊天，也不要写入聊天记录。）
 3. 如果退出码是 2（needs_config），提醒我打开：设置 → 语音输入，选择/添加识别服务，自己填写 API Key，
@@ -148,7 +148,7 @@ whisper 服务。旧版本读取的桌面兼容文件路径已经移除。
 
 ## Doctor 体检命令
 
-在安装目录 `~/.kohakuterrarium/packages/voice_input` 下：
+在安装目录 `~/.kohakuterrarium/packages/kt-voice-input` 下：
 
 ```bash
 # 基础检查（任何 Python 3 均可；单用户检查不访问网络、不写入/创建配置）
@@ -176,7 +176,7 @@ Windows 桌面端若 PATH 没有 `python`，可使用应用自带的 Python：
 - 扩展是 `isolation: inline` 的包 UI 扩展，录音用页面麦克风，ASR 调用走后端；
 - 包 owner（`voice_input.owner:VoiceInputOwner`）的每个方法都接收宿主的 `UICallContext`，按 `user_id`
   确定存储作用域；前端只调用 owner RPC（`ui_state` / `ui_call`），唯一原始 HTTP 路由是 multipart 上传
-  `POST /api/ext/voice_input/transcribe`；
+  `POST /api/ext/kt-voice-input/transcribe`；
 - 多用户下该上传路由通过宿主 `require_user` 认证，并把调用者映射到自己的存储作用域；匿名或未授权调用
   会被拒绝（上传 401 `auth_required`，owner RPC 403），避免共享匿名作用域，不会读取别人的配置；
   服务地址需为公网 HTTPS，保存/测试/上传时都会校验，降低后端被当作内网代理的风险；

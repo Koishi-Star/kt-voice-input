@@ -4,7 +4,7 @@ import { computed, nextTick, onMounted, onUnmounted, reactive, watch } from "vue
 import { ActionButton, SettingsGroup, SettingsRow, confirm, defineExtension, notify, openTab, useOwner } from "@kohakuterrarium/ui-sdk"
 import { tr, useVoiceText } from "./strings.js"
 
-const PACKAGE = "voice_input"
+const PACKAGE = "kt-voice-input"
 const HUD_ID = "voice-hud"
 const ACTION_ID = "voice-input"
 const STATUS_ID = "voice-status"
@@ -429,7 +429,7 @@ async function createCapture(origin, stream) {
       node.port.onmessage = (event) => onCaptureChunk(target, event.data)
     }
   } catch (error) {
-    console.warn("[voice_input] AudioWorklet unavailable, falling back to ScriptProcessor", error)
+    console.warn("[kt-voice-input] AudioWorklet unavailable, falling back to ScriptProcessor", error)
     node = null
   }
   if (!node) {
@@ -485,7 +485,7 @@ async function resampleTo16k(chunks, inputRate) {
       const rendered = await offline.startRendering()
       return rendered.getChannelData(0)
     } catch (error) {
-      console.warn("[voice_input] OfflineAudioContext resample failed, using linear fallback", error)
+      console.warn("[kt-voice-input] OfflineAudioContext resample failed, using linear fallback", error)
     }
   }
   const ratio = inputRate / TARGET_RATE

@@ -1,6 +1,6 @@
 # Voice Input
 
-**English** | [简体中文](https://github.com/Koishi-Star/voice_input/blob/main/README.zh-CN.md)
+**English** | [简体中文](https://github.com/Koishi-Star/kt-voice-input/blob/main/README.zh-CN.md)
 
 A speech-to-text plugin for KohakuTerrarium: adds a microphone button to the chat composer toolbar, sends recordings to a DeepSeek, OpenAI-compatible, or custom HTTP speech recognition service, and inserts the text into the current composer (`ctx.insertText` appends to the end).
 
@@ -9,7 +9,7 @@ Requires **KohakuTerrarium 2.2.6 or a compatible higher version** (`framework: "
 ## Installation
 
 ```bash
-kt install https://github.com/Koishi-Star/voice_input.git
+kt install https://github.com/Koishi-Star/kt-voice-input.git
 ```
 
 After installation open **Settings → Voice input** to configure a service. In multi-user mode UI extensions are disabled by default; an administrator must enable the package in **Settings → Extensions** first, and each user's profiles and keys are isolated.
@@ -49,4 +49,4 @@ Exit codes: `0` ready, `2` needs configuration (usually a missing API key or dis
 - Multi-user mode never uses environment variables or the host key store as fallback; service addresses must be public HTTPS, localhost/private addresses are rejected, and anonymous upload/profile calls are rejected (sign-in required).
 - Single-user mode allows loopback/LAN addresses so local whisper services work.
 - Base URL must not include a username/password, whitespace, or an invalid port.
-- License: MIT (full text at [LICENSE](https://github.com/Koishi-Star/voice_input/blob/v0.3.0/LICENSE)).
+- License: MIT (full text at [LICENSE](https://github.com/Koishi-Star/kt-voice-input/blob/v0.3.0/LICENSE)).
